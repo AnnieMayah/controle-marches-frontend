@@ -8,3 +8,8 @@ export const urlRapportGlobal = (p) => {
   const q = new URLSearchParams(Object.entries(p).filter(([, v]) => v !== "" && v !== null && v !== undefined));
   return avecJeton(`${API_BASE}/rapports/global/docx?${q.toString()}`);
 };
+export const urlFicheExcel = (idControle) => avecJeton(`${API_BASE}/transferts/controle/${idControle}/excel`);
+export const urlExportExcel = (p = {}) => {
+  const q = new URLSearchParams(Object.entries(p).filter(([, v]) => v !== "" && v !== null && v !== undefined));
+  return avecJeton(`${API_BASE}/transferts/export-excel?${q.toString()}`);
+};

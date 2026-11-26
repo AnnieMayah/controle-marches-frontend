@@ -1,3 +1,12 @@
 /* Remplace le index.css par défaut de Vite (qui centre et limite la largeur de #root) */
 html, body { margin: 0; padding: 0; }
 #root { width: 100%; max-width: none; margin: 0; padding: 0; border: none; text-align: left; }
+.table th:last-child,
+.table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  white-space: nowrap;
+  background: var(--surface);
+  box-shadow: -8px 0 8px -8px rgba(0, 0, 0, .35);
+}

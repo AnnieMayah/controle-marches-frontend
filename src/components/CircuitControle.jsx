@@ -53,15 +53,18 @@ export default function CircuitControle({ idControle }) {
 
         <div className="form-actions" style={{ flexWrap: "wrap" }}>
           {circuit.peut_avancer && (
-            <button className="btn" disabled={enCours} onClick={() => agir(() => avancerControle(idControle), `Contrôle transféré au niveau « ${suivant} ».`)}>
-              Transférer au niveau « {suivant} »
-            </button>
+            <button className="btn" disabled={enCours || !!circuit.avancer_bloque} title={circuit.avancer_bloque || ""}
+            onClick={() => agir(() => avancerControle(idControle), `Contrôle transféré au niveau « ${suivant} ».`)}>
+      Transférer au niveau « {suivant} »
+    </button>
           )}
           {circuit.peut_renvoyer && !renvoi && (
             <button className="btn btn-secondaire" onClick={() => setRenvoi(true)}>Renvoyer au niveau « {precedent} »</button>
           )}
         </div>
-
+        {circuit.peut_avancer && circuit.avancer_bloque && (
+  <p className="echelle">{circuit.avancer_bloque}</p>
+)}
         {renvoi && (
           <div style={{ marginTop: 14 }}>
             <div className="champ"><label>Motif du renvoi <span className="requis">*</span></label>
