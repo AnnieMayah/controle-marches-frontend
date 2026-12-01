@@ -5,7 +5,6 @@ import { creerMarche, modifierMarche } from "../services/marches";
 import { getPrmp } from "../services/prmp";
 import { formaterErreur } from "../utils/erreurs";
 import { getObjets } from "../services/objets";
-import { getComptes } from "../services/comptes";
 
 export default function FormMarche({ marche, onTermine, onAnnuler }) {
   const [entites, setEntites] = useState([]);
@@ -13,11 +12,10 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
   const [modes, setModes] = useState([]);
   const [prmps, setPrmps] = useState([]);
   const [objets, setObjets] = useState([]);
-  const [comptes, setComptes] = useState([]);
   const [form, setForm] = useState({
     reference: marche?.reference || "", objet: marche?.objet || "",
     id_entite: marche?.id_entite || "", id_prmp: marche?.id_prmp || "", id_objet: marche?.id_objet || "",
-    compte: marche?.compte || "", id_compte: marche?.id_compte || "",
+    compte: marche?.compte || "",
     id_nature: marche?.id_nature || "", id_mode_passation: marche?.id_mode_passation || "",
     montant: marche?.montant ?? "", titulaire: marche?.titulaire || "",
     annee_exercice: marche?.annee_exercice || new Date().getFullYear(),
@@ -39,7 +37,6 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
     getNatures().then(setNatures);
     getModesPassation().then(setModes);
     getObjets().then(setObjets);
-    getComptes().then(setComptes).catch(() => setComptes([]));
   }, []);
 
   useEffect(() => {
@@ -47,18 +44,14 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
     getPrmp(form.id_entite).then(setPrmps).catch(() => setPrmps([]));
   }, [form.id_entite]);
 
-  // Objet : choisir un existant ou saisir un nouveau
+  // Comptes déjà utilisés (dérivés des objets existants)
+  const comptesExistants = [...new Set(objets.map((o) => o.compte))].sort();
+
+  // Objet : choisir un existant (le compte suit) ou saisir un nouveau (compte à saisir)
   const saisirObjet = (v) => {
     const trouve = objets.find((o) => o.libelle.toLowerCase() === v.trim().toLowerCase());
-    if (trouve) setForm((f) => ({ ...f, id_objet: trouve.id, objet: trouve.libelle }));
-    else setForm((f) => ({ ...f, id_objet: "", objet: v }));
-  };
-
-  // Compte : choisir un existant ou saisir un nouveau
-  const saisirCompte = (v) => {
-    const trouve = comptes.find((c) => c.libelle.toLowerCase() === v.trim().toLowerCase());
-    if (trouve) setForm((f) => ({ ...f, id_compte: trouve.id, compte: trouve.libelle }));
-    else setForm((f) => ({ ...f, id_compte: "", compte: v }));
+    if (trouve) setForm((f) => ({ ...f, id_objet: trouve.id, objet: trouve.libelle, compte: trouve.compte }));
+    else setForm((f) => ({ ...f, id_objet: "", objet: v, compte: f.id_objet ? "" : f.compte }));
   };
 
   const soumettre = async (e) => {
@@ -66,6 +59,8 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
     const err = {};
     if (!form.reference.trim()) err.reference = "La référence est obligatoire.";
     if (!form.id_objet && !form.objet.trim()) err.id_objet = "Saisis ou choisis l'objet du marché.";
+    if (!form.id_objet && form.objet.trim() && !form.compte.trim()) err.compte = "Saisis le compte du nouvel objet.";
+    if (form.compte.trim().length > 10) err.compte = "Le compte ne doit pas dépasser 10 caractères.";
     if (!form.id_entite) err.id_entite = "Choisis une entité.";
     if (!form.id_nature) err.id_nature = "Choisis une nature.";
     if (!form.id_mode_passation) err.id_mode_passation = "Choisis un mode de passation.";
@@ -87,9 +82,8 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
       montant: Number(form.montant),
       annee_exercice: annee,
       id_prmp: form.id_prmp ? Number(form.id_prmp) : null,
-      // null + texte => le backend crée le nouvel objet / compte
+      // id_objet null + objet + compte => le backend crée le nouvel objet avec son compte
       id_objet: form.id_objet ? Number(form.id_objet) : null,
-      id_compte: form.id_compte ? Number(form.id_compte) : null,
     };
     try {
       if (marche) await modifierMarche(marche.id, donnees); else await creerMarche(donnees);
@@ -138,24 +132,6 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
           {champ("montant", "Montant (Ar)", <input className={classe("montant")} type="number" min="0" value={form.montant} onChange={(e) => maj("montant", e.target.value)} />)}
           {champ("titulaire", "Titulaire", <input className="input" value={form.titulaire} onChange={(e) => maj("titulaire", e.target.value)} />, false)}
 
-          {champ("compte", "Compte", (
-            <>
-              <input
-                className="input"
-                list="liste-comptes"
-                placeholder="Saisir un nouveau compte ou en choisir un"
-                value={form.compte || ""}
-                onChange={(e) => saisirCompte(e.target.value)}
-              />
-              <datalist id="liste-comptes">
-                {comptes.map((c) => <option key={c.id} value={c.libelle} />)}
-              </datalist>
-              {form.compte && !form.id_compte && (
-                <div className="indication">Nouveau compte : « {form.compte} » sera créé à l'enregistrement.</div>
-              )}
-            </>
-          ), false)}
-
           {champ("numero_saisie", "Numéro de saisie", <input className="input" value={form.numero_saisie} onChange={(e) => maj("numero_saisie", e.target.value)} />, false)}
           {champ("direction_service", "Direction / Service", <input className="input" value={form.direction_service} onChange={(e) => maj("direction_service", e.target.value)} />, false)}
           {champ("forme_contrat", "Forme du contrat", (
@@ -189,10 +165,28 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
               {objets.map((o) => <option key={o.id} value={o.libelle} />)}
             </datalist>
             {form.objet && !form.id_objet && (
-              <div className="indication">Nouvel objet : « {form.objet} » sera créé à l'enregistrement.</div>
+              <div className="indication">Nouvel objet : « {form.objet} » sera créé à l'enregistrement avec le compte ci-dessous.</div>
             )}
           </>
         ))}
+
+        {champ("compte", "Compte", (
+          <>
+            <input
+              className={classe("compte")}
+              list="liste-comptes"
+              maxLength={10}
+              placeholder="Ex : 6115"
+              value={form.compte || ""}
+              readOnly={!!form.id_objet}
+              onChange={(e) => maj("compte", e.target.value)}
+            />
+            <datalist id="liste-comptes">
+              {comptesExistants.map((c) => <option key={c} value={c} />)}
+            </datalist>
+            {form.id_objet && <div className="indication">Compte lié à l'objet choisi.</div>}
+          </>
+        ), !form.id_objet && !!form.objet)}
 
         <label className="case"><input type="checkbox" checked={form.hors_ppm} onChange={(e) => maj("hors_ppm", e.target.checked)} /> Marché hors PPM (non-conformité automatique)</label>
         <label className="case"><input type="checkbox" checked={form.marche_regularisation} onChange={(e) => maj("marche_regularisation", e.target.checked)} /> Marché de régularisation (non-conformité automatique)</label>
