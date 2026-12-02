@@ -29,7 +29,7 @@ export const PAGES = [
   },
   {
     id: "detection",
-    label: "Détection automatique",
+    label: "Détection des anomalies",
     icone: "detection",
     roles: ["ADMIN"],
   },
@@ -49,13 +49,13 @@ export const PAGES = [
     id: "guide",
     label: "Guide d'utilisation",
     icone: "livre",
-    roles: ["ADMIN"],
+    roles: ["ADMIN", "CHEF_SERVICE","CV"],
   },
   {
     id: "parametres",
     label: "Paramètres",
     icone: "parametres",
-    roles: ["ADMIN"],
+    roles: ["ADMIN", "CHEF_SERVICE","CV"],
   },
 ];
 

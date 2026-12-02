@@ -8,7 +8,7 @@ import { useAuth } from "../context/AuthContext";
 import { formaterErreur } from "../utils/erreurs";
 
 /**
- * - Création par le CC : seulement l'entité et l'objet (le compte découle de l'objet).
+ * - Création par le CC : seulement l'entité, l'objet et le compte, saisis librement (suggestions des objets connus).
  * - CV : remplit toutes les autres informations ; entité, objet et compte sont en lecture seule.
  * - Modification par le CC : entité et objet modifiables (les informations du CV ne s'affichent pas ici ;
  *   elles se consultent avec l'icône œil de la liste).
@@ -53,8 +53,13 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
     getPrmp(form.id_entite).then(setPrmps).catch(() => setPrmps([]));
   }, [montrerInfos, form.id_entite]);
 
-  const objetChoisi = objets.find((o) => String(o.id) === String(form.id_objet));
-  const compte = objetChoisi?.compte || marche?.compte || "—";
+  // le CC saisit l'objet et le compte ; s'il tape un objet déjà connu, son compte est repris automatiquement
+  const [compteSaisi, setCompteSaisi] = useState(marche?.compte || "");
+  const changerObjet = (v) => {
+    maj("objet", v);
+    const connu = objets.find((o) => o.libelle === v);
+    if (connu) setCompteSaisi(connu.compte);
+  };
 
   const soumettre = async (e) => {
     e.preventDefault();
@@ -62,7 +67,9 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
     const annee = Number(form.annee_exercice);
     if (!estCV) {
       if (!form.id_entite) err.id_entite = "Choisis une entité.";
-      if (!form.id_objet && !marche) err.id_objet = "Choisis l'objet du marché.";
+      if (!form.objet.trim()) err.objet = "Saisis l'objet du marché.";
+      if (!compteSaisi.trim()) err.compte = "Saisis le compte.";
+      else if (compteSaisi.trim().length > 10) err.compte = "10 caractères au maximum.";
     }
     if (montrerInfos) {
       if (!form.reference.trim()) err.reference = "La référence est obligatoire.";
@@ -78,7 +85,8 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
     let donnees = {};
     if (!estCV) {
       donnees.id_entite = Number(form.id_entite);
-      if (form.id_objet) donnees.id_objet = Number(form.id_objet);
+      donnees.objet = form.objet.trim();
+      donnees.compte = compteSaisi.trim();
     }
     if (montrerInfos) {
       const { objet, id_objet, id_entite, ...infos } = form;   // entité et objet suivent leur propre règle
@@ -127,15 +135,18 @@ export default function FormMarche({ marche, onTermine, onAnnuler }) {
                   <option value="">Sélectionner une entité</option>
                   {entites.map((en) => <option key={en.id} value={en.id}>{en.nom}</option>)}
                 </select>))}
-              {lecture("Compte", compte)}
+              {champ("compte", "Compte", (
+                <input className={classe("compte")} disabled={estChef} maxLength={10} value={compteSaisi}
+                       onChange={(e) => setCompteSaisi(e.target.value)} placeholder="Ex : 6223" />))}
             </div>
-            {champ("id_objet", "Objet du marché", (
+            {champ("objet", "Objet du marché", (
               <>
-                <select className={classe("id_objet")} disabled={estChef} value={form.id_objet} onChange={(e) => maj("id_objet", e.target.value)}>
-                  <option value="">Sélectionner un objet</option>
-                  {objets.map((o) => <option key={o.id} value={o.id}>{o.compte} — {o.libelle}</option>)}
-                </select>
-                {!form.id_objet && form.objet && <div className="indication">Objet actuel (ancien format) : {form.objet}</div>}
+                <input className={classe("objet")} disabled={estChef} list="objets-connus" value={form.objet}
+                       onChange={(e) => changerObjet(e.target.value)} placeholder="Saisis l'objet du marché" />
+                <datalist id="objets-connus">
+                  {objets.map((o) => <option key={o.id} value={o.libelle}>{o.compte}</option>)}
+                </datalist>
+                <div className="indication">Tape un nouvel objet, ou choisis une suggestion : son compte se remplit tout seul.</div>
               </>))}
           </>
         )}
